@@ -8697,6 +8697,8 @@ createApp({
                     return {
                         channelId: item.channel_id,
                         firstActiveIndex,
+                        zeroFrequency: Number(item.subcarrier_zero_frequency),
+                        subcarrierSpacing: Number(item.subcarrier_spacing),
                         frequencies: Array.isArray(carrier.frequency) ? carrier.frequency.map(Number) : [],
                         magnitudes,
                         statuses: Array.isArray(carrier.carrier_status) ? carrier.carrier_status.map(Number) : [],
@@ -10041,6 +10043,26 @@ createApp({
                     if (Number.isFinite(point.status) && point.status !== normalStatus) flagged.push(point);
                 }
 
+                // Subcarrier index -> frequency is linear: f = zero + index * spacing.
+                // Prefer the header fields; otherwise derive both from two decoded points.
+                let zeroHz = channel.zeroFrequency;
+                let spacingHz = channel.subcarrierSpacing;
+                if (!(Number.isFinite(zeroHz) && zeroHz >= 0 && Number.isFinite(spacingHz) && spacingHz > 0)) {
+                    const known = points.filter(point => Number.isFinite(Number(point.frequency)));
+                    if (known.length >= 2) {
+                        const first = known[0];
+                        const last = known[known.length - 1];
+                        spacingHz = (Number(last.frequency) - Number(first.frequency)) / (last.x - first.x);
+                        zeroHz = Number(first.frequency) - first.x * spacingHz;
+                    }
+                }
+                const indexToHz = index => (
+                    Number.isFinite(zeroHz) && Number.isFinite(spacingHz) && spacingHz > 0
+                        ? zeroHz + Number(index) * spacingHz
+                        : NaN
+                );
+                const hasFrequencyAxis = Number.isFinite(indexToHz(0));
+
                 const block = document.createElement('div');
                 block.className = 'mb-4 border rounded p-3';
                 const heading = document.createElement('h6');
@@ -10089,13 +10111,32 @@ createApp({
                         interaction: { mode: 'nearest', axis: 'x', intersect: false },
                         plugins: {
                             title: { display: true, text: `RxMER per Subcarrier · Ch ${channel.channelId ?? '?'}` },
-                            tooltip: { callbacks: { afterLabel: context => {
-                                const frequency = Number(context.raw.frequency);
-                                return Number.isFinite(frequency) ? `Frequency: ${(frequency / 1e6).toFixed(3)} MHz` : '';
-                            }}},
+                            tooltip: { callbacks: {
+                                title: items => (items.length ? `Subcarrier ${items[0].raw.x}` : ''),
+                                afterLabel: context => {
+                                    const decoded = Number(context.raw.frequency);
+                                    const frequency = Number.isFinite(decoded) ? decoded : indexToHz(context.raw.x);
+                                    return Number.isFinite(frequency) ? `Frequency: ${(frequency / 1e6).toFixed(3)} MHz` : '';
+                                },
+                            }},
                         },
                         scales: {
-                            x: { type: 'linear', title: { display: true, text: 'Subcarrier index' } },
+                            x: {
+                                type: 'linear',
+                                title: {
+                                    display: true,
+                                    text: hasFrequencyAxis ? 'Subcarrier index / Frequency (MHz)' : 'Subcarrier index',
+                                },
+                                ticks: {
+                                    maxRotation: 0,
+                                    callback: value => {
+                                        const hz = indexToHz(value);
+                                        return Number.isFinite(hz)
+                                            ? [String(value), `${(hz / 1e6).toFixed(1)} MHz`]
+                                            : String(value);
+                                    },
+                                },
+                            },
                             y: { suggestedMin: 25, suggestedMax: 50, title: { display: true, text: 'MER (dB)' } },
                         },
                     },
