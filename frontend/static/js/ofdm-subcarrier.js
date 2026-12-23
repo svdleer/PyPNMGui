@@ -12,7 +12,7 @@
     const num = (v, d = 1) => (v === null || v === undefined || Number.isNaN(Number(v)) ? '–' : Number(v).toFixed(d));
     const clock = date => date.toLocaleTimeString([], { hour12: false });
     const state = {
-        mac: '', data: null, channel: 0, xMode: 'freq', refreshSec: 0, timer: null, abort: null, loading: false,
+        mac: '', data: null, channel: 0, xMode: 'freq', refreshSec: 30, timer: null, abort: null, loading: false,
         lastOk: null, error: '', chart: null, signature: '', render: null, rendering: false, active: false,
         current: {}, heat: null, hidden: {},
     };
@@ -145,7 +145,7 @@
             destroyChart();
             if (body.dataset.mode !== 'prompt') {
                 body.dataset.mode = 'prompt';
-                body.innerHTML = '<div class="text-muted small"><i class="bi bi-info-circle me-1"></i>Click <strong>Refresh</strong> to read the subcarrier modulation of every profile from the CMTS.</div>';
+                body.innerHTML = '<div class="text-muted small"><i class="bi bi-info-circle me-1"></i>Reading the subcarrier modulation of every profile from the CMTS…</div>';
             }
             $('osc-channels').innerHTML = '';
             return;
@@ -443,8 +443,15 @@
         if (mac !== state.mac) { reset(); state.mac = mac; }
         else if (curChanged && state.data) { state.signature = ''; renderAll(); }
         if (!root()?.dataset.built) { buildSkeleton(); renderAll(); }
+        if (state.active && state.mac && !state.data && !state.loading && !state.error) load(true);
     }
-    function activate() { state.active = true; sync(); if (state.mac && !root()?.dataset.built) renderAll(); schedule(); }
+    function activate() {
+        state.active = true;
+        state.error = '';
+        sync();
+        if (state.mac && state.data && (!state.lastOk || Date.now() - state.lastOk > 5000)) load(true);
+        else schedule();
+    }
     function deactivate() { state.active = false; clearTimeout(state.timer); state.abort?.abort(); state.loading = false; }
     document.addEventListener('shown.bs.tab', event => {
         if (event.target?.id === 'ofdmstats-tab') activate();
