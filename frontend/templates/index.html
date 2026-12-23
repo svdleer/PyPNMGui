@@ -1741,14 +1741,16 @@
                                                     <table class="table table-sm table-hover mb-0 small ofdmstats-table">
                                                         <thead class="table-light border-bottom">
                                                             <tr>
-                                                                <th>Range</th>
+                                                                <th>Profile</th>
+                                                                <th>Subcarriers</th>
                                                                 <th>Modulation</th>
                                                                 <th class="text-end">Code</th>
                                                             </tr>
                                                         </thead>
                                                         <tbody>
-                                                            <tr v-for="r in ch.ranges" :key="r.range_index">
-                                                                <td>{{ r.range_index }}</td>
+                                                            <tr v-for="r in ch.ranges" :key="(r.profile_id ?? 0) + '-' + r.range_index">
+                                                                <td>{{ r.profile_id ?? '–' }}</td>
+                                                                <td>{{ r.start ?? r.range_index }}<template v-if="r.end !== null && r.end !== undefined">–{{ r.end }}</template></td>
                                                                 <td><span class="badge bg-primary">{{ r.modulation }}</span></td>
                                                                 <td class="text-end font-monospace text-muted">{{ r.modulation_code }}</td>
                                                             </tr>
