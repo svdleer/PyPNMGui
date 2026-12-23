@@ -151,7 +151,8 @@
             body.innerHTML = `
             <div class="row g-2 mb-3" id="diuc-kpis"></div>
             <div class="card mb-3"><div class="card-header bg-white py-2"><strong>Upstream MER per mini-slot</strong>
-                <span class="small text-muted ms-2">triangles mark mini-slots where the CMTS changed the bit loading · drag to zoom, legend toggles series</span></div>
+                <span class="small text-muted ms-2">triangles mark mini-slots where the CMTS changed the bit loading · drag to zoom, legend toggles series</span>
+                <span class="badge text-bg-success ms-2" id="diuc-mer-note" style="display:none"></span></div>
                 <div class="card-body" style="height:340px"><canvas id="diuc-chart-mer"></canvas></div></div>
             <div class="card mb-3"><div class="card-header bg-white py-2 d-flex flex-wrap align-items-center gap-2">
                 <strong>Bit loading per IUC and mini-slot</strong>
@@ -164,7 +165,9 @@
                     <div id="diuc-heat-legend" class="small text-muted mt-2"></div></div></div>
             <div class="card mb-3"><div class="card-header bg-white py-2"><strong>FEC statistics per mini-slot</strong>
                 <span class="small text-muted ms-2">corrected solid · uncorrected dashed · IUCs with only zeros start hidden</span></div>
-                <div class="card-body" style="height:280px"><canvas id="diuc-chart-fec"></canvas></div></div>
+                <div class="card-body position-relative" style="height:280px"><canvas id="diuc-chart-fec"></canvas>
+                    <div id="diuc-fec-note" class="position-absolute top-50 start-50 translate-middle text-center small px-3 py-2 rounded border bg-white"
+                         style="display:none;pointer-events:none;opacity:.95"></div></div></div>
             <div class="card mb-3"><div class="card-header bg-white py-2"><strong>IUC summary</strong></div>
                 <div class="table-responsive"><table class="table table-sm table-striped mb-0" id="diuc-table"></table></div></div>
             <div id="diuc-render-card"></div>`;
@@ -286,19 +289,40 @@
                 borderColor: IUC_COLOURS[k % IUC_COLOURS.length], borderWidth: 1, pointRadius: 0, tension: 0 })),
         ];
         const fecSets = [];
+        const anyFec = ch.iucs.some(iuc => iuc.cfec.some(v => v > 0) || iuc.ufec.some(v => v > 0));
         ch.iucs.forEach((iuc, k) => {
             const colour = IUC_COLOURS[k % IUC_COLOURS.length];
             const cf = iuc.cfec.some(v => v > 0), uf = iuc.ufec.some(v => v > 0);
             fecSets.push({ label: `IUC ${iuc.iuc_id} corrected`, data: points(ch, iuc.cfec), borderColor: colour,
-                backgroundColor: colour, borderWidth: 1.4, pointRadius: 0, tension: 0, hidden: !cf });
+                backgroundColor: colour, borderWidth: 1.4, pointRadius: 0, tension: 0, hidden: anyFec && !cf });
             fecSets.push({ label: `IUC ${iuc.iuc_id} uncorrected`, data: points(ch, iuc.ufec), borderColor: colour,
-                backgroundColor: colour, borderWidth: 1.6, borderDash: [5, 4], pointRadius: 0, tension: 0, hidden: !uf });
+                backgroundColor: colour, borderWidth: 1.6, borderDash: [5, 4], pointRadius: 0, tension: 0, hidden: anyFec && !uf });
         });
+
+        // Notices: an impairment-free channel must not look like a broken (blank or exaggerated) graph.
+        const merVals = ch.mer_db.filter(v => v !== null && v !== undefined);
+        const merLo = merVals.length ? Math.min(...merVals) : 0, merHi = merVals.length ? Math.max(...merVals) : 0;
+        const flatMer = merVals.length > 0 && merHi - merLo < 3;
+        const merNote = $('diuc-mer-note');
+        if (merNote) {
+            merNote.style.display = flatMer ? '' : 'none';
+            merNote.textContent = flatMer ? `No impairment visible: MER stays within ${num(merLo)}–${num(merHi)} dB` : '';
+        }
+        const fecNote = $('diuc-fec-note');
+        if (fecNote) {
+            fecNote.style.display = anyFec ? 'none' : '';
+            fecNote.innerHTML = anyFec ? '' : '<i class="bi bi-check-circle text-success me-1"></i><strong>No FEC errors</strong><br>corrected and uncorrected rates are 0.0 on every mini-slot';
+        }
+        const merScale = flatMer ? { suggestedMin: Math.floor(merLo - 6), suggestedMax: Math.ceil(merHi + 6) }
+                                 : { suggestedMin: undefined, suggestedMax: undefined };
+        const fecScale = anyFec ? { suggestedMin: undefined, suggestedMax: undefined } : { suggestedMin: 0, suggestedMax: 1 };
 
         if (state.charts.mer && state.signature === signature) {          // refresh in place: keeps zoom and hidden series
             state.charts.mer.data.datasets.forEach((set, i) => { if (merSets[i]) set.data = merSets[i].data; });
             state.charts.fec.data.datasets.forEach((set, i) => { if (fecSets[i]) set.data = fecSets[i].data; });
             state.charts.mer.$ch = ch;
+            Object.assign(state.charts.mer.options.scales.y, merScale);
+            Object.assign(state.charts.fec.options.scales.y, fecScale);
             state.charts.mer.update('none');
             state.charts.fec.update('none');
             return;
@@ -315,6 +339,7 @@
             plugins: { legend: { position: 'bottom', labels: { boxWidth: 14 } } },
         });
         const merOptions = baseOptions('MER (dB)');
+        Object.assign(merOptions.scales.y, merScale);
         merOptions.plugins.tooltip = { callbacks: {
             title: context => (context[0] ? `${num(context[0].parsed.y)} dB` : ''),
             afterBody: context => tooltipBody(state.charts.mer.$ch, context),
@@ -322,6 +347,7 @@
         state.charts.mer = new Chart($('diuc-chart-mer').getContext('2d'), { type: 'line', data: { datasets: merSets }, options: merOptions });
         state.charts.mer.$ch = ch;
         const fecOptions = baseOptions('FEC rate');
+        Object.assign(fecOptions.scales.y, fecScale);
         fecOptions.plugins.tooltip = { callbacks: { afterBody: context => tooltipBody(state.charts.mer.$ch, context) } };
         state.charts.fec = new Chart($('diuc-chart-fec').getContext('2d'), { type: 'line', data: { datasets: fecSets }, options: fecOptions });
     }
@@ -413,7 +439,25 @@
             g.fillText(String(ch.mini_slots[i]), x, y + 6);
             if (ch.freq_mhz) g.fillText(`${num(ch.freq_mhz[i], 1)} MHz`, x, y + 19);
         }
-        state.heat = { ch, left, top, rowH, cellW, n, width, height };
+        const nothingChanged = !deltas.some(d => d !== 0);
+        if (state.view === 'change' && nothingChanged) {
+            const text = 'No dynamic changes: active bit loading equals the configured profile on every mini-slot';
+            g.font = '600 13px system-ui, sans-serif';
+            const w = g.measureText(text).width + 28;
+            const cx = left + plotW / 2, cy = top + (iucs.length * rowH) / 2;
+            g.fillStyle = 'rgba(255,255,255,0.92)';
+            g.strokeStyle = '#198754';
+            g.lineWidth = 1;
+            g.beginPath();
+            g.roundRect ? g.roundRect(cx - w / 2, cy - 15, w, 30, 6) : g.rect(cx - w / 2, cy - 15, w, 30);
+            g.fill();
+            g.stroke();
+            g.fillStyle = '#146c43';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText(text, cx, cy);
+        }
+        state.heat = { ch, left, top, rowH, cellW, n, width, height, nothingChanged };
         const legend = $('diuc-heat-legend');
         if (legend) {
             legend.innerHTML = state.view === 'change'
