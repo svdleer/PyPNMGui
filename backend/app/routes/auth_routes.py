@@ -16,11 +16,13 @@ from app.core.feature_flags import (
     CM_BULK_RESET_SETTING,
     CUSTOM_SNMP_SETTING,
     SIGNAL_QUALITY_SETTING,
+    DYNAMIC_IUC_USERS_SETTING,
     TOPOLOGY_SCOPES_SETTING,
     is_network_rxmer_analytics_enabled,
     is_cm_bulk_reset_enabled,
     is_custom_snmp_enabled,
     is_signal_quality_enabled,
+    is_dynamic_iuc_users_enabled,
     is_topology_scopes_enabled,
 )
 from app.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, normalize_locale, translate
@@ -412,6 +414,7 @@ def admin_page():
         cm_bulk_reset_enabled=is_cm_bulk_reset_enabled(),
         custom_snmp_enabled=is_custom_snmp_enabled(),
         signal_quality_enabled=is_signal_quality_enabled(),
+        dynamic_iuc_users_enabled=is_dynamic_iuc_users_enabled(),
         topology_scopes_enabled=is_topology_scopes_enabled(),
         data_store_backend="PyPNM",
         data_store_error=data_store_error,
@@ -509,6 +512,22 @@ def admin_set_signal_quality_enabled():
             updated_by=session.get("username") or "admin",
         )
         flash(f"Signal Quality snapshots {'enabled' if enabled else 'disabled'}", "success")
+    except Exception as exc:
+        flash(f"Feature toggle failed: {exc}", "danger")
+    return redirect(_prefixed(url_for("auth.admin_page")))
+
+
+@auth_bp.route("/admin/features/dynamic-iuc", methods=["POST"])
+@admin_required
+def admin_set_dynamic_iuc_users_enabled():
+    enabled = request.form.get("enabled") == "true"
+    try:
+        auth_db.set_setting(
+            DYNAMIC_IUC_USERS_SETTING,
+            "true" if enabled else "false",
+            updated_by=session.get("username") or "admin",
+        )
+        flash(f"Dynamic IUC for the user role {'enabled' if enabled else 'disabled'}", "success")
     except Exception as exc:
         flash(f"Feature toggle failed: {exc}", "danger")
     return redirect(_prefixed(url_for("auth.admin_page")))

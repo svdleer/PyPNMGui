@@ -430,6 +430,13 @@ createApp({
                 .map(v => this.formatMacForSearchStyle(v, q));
         },
 
+        // Dynamic IUC exists only on Casa C100G (CCAP1xx) and virtual CCAP (CCAPVxxx) systems, and only
+        // for admins unless an admin opened it up (window.DYNAMIC_IUC_ALLOWED is set by the page).
+        dynamicIucVisible() {
+            if (window.DYNAMIC_IUC_ALLOWED !== true || !this.selectedModem) return false;
+            const cmts = String(this.selectedModem.cmts || this.selectedModem.cmts_name || '').trim();
+            return /(^|-)CCAP(V\d*|1\d*)$/i.test(cmts);
+        },
         // Unique fiber nodes present in loaded modems (for filter dropdown)
         uniqueModemFiberNodes() {
             const vals = this.modems

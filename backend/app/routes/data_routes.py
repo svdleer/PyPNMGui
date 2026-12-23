@@ -9,6 +9,7 @@ No local database access. No business logic.
 
 import hmac
 import os
+import re
 import uuid
 from datetime import datetime
 
@@ -21,6 +22,7 @@ from app.core.feature_flags import (
     is_cm_bulk_reset_enabled,
     is_custom_snmp_enabled,
     is_signal_quality_enabled,
+    dynamic_iuc_allowed_for,
     is_topology_scopes_enabled,
 )
 from . import api_bp
@@ -1552,6 +1554,26 @@ def cm_write_results(public_id):
 
 
 # ── Signal quality snapshots ─────────────────────────────────
+def _require_dynamic_iuc():
+    """Dynamic IUC is admin-only until an admin opens it up to the user role."""
+    if not dynamic_iuc_allowed_for(session.get("role")):
+        return jsonify({"status": "error", "message": "Dynamic IUC is not available for your role"}), 403
+    return None
+
+
+@api_bp.route('/admin/dynamic-iuc/modem', methods=['POST'])
+def dynamic_iuc_modem():
+    gate = _require_dynamic_iuc()
+    if gate:
+        return gate
+    body = request.get_json(silent=True) or {}
+    mac = str(body.get("mac_address") or "").strip()
+    if not re.fullmatch(r"[0-9A-Fa-f]{2}([:.-]?[0-9A-Fa-f]{2}){5}|[0-9A-Fa-f]{12}", mac):
+        return jsonify({"status": "error", "message": "A valid mac_address is required"}), 400
+    payload = {"mac_address": mac, "render": bool(body.get("render"))}
+    return _proxy("POST", "/dynamic-iuc/modem", payload=payload, timeout=150)
+
+
 def _require_signal_quality():
     if session.get("role") not in {"admin", "user"}:
         return jsonify({"status": "error", "message": "Admin or user role required"}), 403

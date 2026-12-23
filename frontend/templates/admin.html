@@ -262,6 +262,28 @@
         </div>
     </div>
 
+    <!-- Dynamic IUC (Casa) access for the user role -->
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <strong><i class="bi bi-bar-chart-steps me-2"></i>Dynamic IUC (Casa)</strong>
+            <span class="badge [[ 'bg-success' if dynamic_iuc_users_enabled else 'bg-secondary' ]]">
+                User role: [[ 'Allowed' if dynamic_iuc_users_enabled else 'Admin only' ]]
+            </span>
+        </div>
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="fw-semibold">Per mini-slot MER, bit loading and FEC on the modem details page</div>
+                <div class="small text-muted">Shown as a "Dynamic IUC" tab for modems behind Casa C100G (CCAP1xx) and virtual CCAP (CCAPVxxx) systems only. Admins always see it; enable this to also show it to users with the user role. The data is only present on CMTS systems where Dynamic IUC is live.</div>
+            </div>
+            <form method="post" action="[[ base_path ]]/admin/features/dynamic-iuc">
+                <input type="hidden" name="enabled" value="[[ 'false' if dynamic_iuc_users_enabled else 'true' ]]">
+                <button type="submit" class="btn btn-sm [[ 'btn-outline-danger' if dynamic_iuc_users_enabled else 'btn-primary' ]]">
+                    <i class="bi [[ 'bi-toggle-off' if dynamic_iuc_users_enabled else 'bi-toggle-on' ]] me-1"></i>
+                    [[ 'Admin only' if dynamic_iuc_users_enabled else 'Allow users' ]]
+                </button>
+            </form>
+        </div>
+    </div>
     <!-- Topology-dependent Scope Feature -->
     <div class="card border-warning mb-3">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">

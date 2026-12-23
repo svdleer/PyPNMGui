@@ -28,6 +28,7 @@ from app.core.feature_flags import (
     is_cm_bulk_reset_enabled,
     is_custom_snmp_enabled,
     is_signal_quality_enabled,
+    dynamic_iuc_allowed_for,
     is_topology_scopes_enabled,
 )
 from app.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, get_messages, normalize_locale, translate
@@ -200,6 +201,7 @@ def create_app():
             'cm_bulk_reset_enabled': is_cm_bulk_reset_enabled(),
             'custom_snmp_enabled': is_custom_snmp_enabled(),
             'signal_quality_enabled': is_signal_quality_enabled(),
+            'dynamic_iuc_allowed': dynamic_iuc_allowed_for(session.get('role')),
             'topology_scopes_enabled': is_topology_scopes_enabled(),
             'ui_skin': app.config.get('UI_SKIN', 'classic'),
             'brand_enabled': app.config.get('BRAND_ENABLED', False),

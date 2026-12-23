@@ -22,6 +22,7 @@ NETWORK_RXMER_ANALYTICS_SETTING = "network_rxmer_analytics_enabled"
 CM_BULK_RESET_SETTING = "cm_bulk_reset_enabled"
 CUSTOM_SNMP_SETTING = "custom_snmp_enabled"
 SIGNAL_QUALITY_SETTING = "signal_quality_enabled"
+DYNAMIC_IUC_USERS_SETTING = "dynamic_iuc_users_enabled"
 # Only topology-dependent scopes need a lab-specific override.
 TOPOLOGY_SCOPES_SETTING = _environment_setting_key("topology_scopes_enabled")
 FEATURE_FLAG_DEFAULTS = {
@@ -29,6 +30,7 @@ FEATURE_FLAG_DEFAULTS = {
     CM_BULK_RESET_SETTING: "false",
     CUSTOM_SNMP_SETTING: "false",
     SIGNAL_QUALITY_SETTING: "false",
+    DYNAMIC_IUC_USERS_SETTING: "false",
     TOPOLOGY_SCOPES_SETTING: "false" if _IS_LAB else "true",
 }
 
@@ -67,6 +69,22 @@ def is_signal_quality_enabled() -> bool:
     except Exception as exc:
         logger.error("Unable to read Signal Quality feature flag: %s", exc)
         return False
+
+
+def is_dynamic_iuc_users_enabled() -> bool:
+    """Return whether the Dynamic IUC view is also open to the regular user role (admins always have it)."""
+    try:
+        return auth_db.get_bool_setting(DYNAMIC_IUC_USERS_SETTING, default=False)
+    except Exception as exc:
+        logger.error("Unable to read Dynamic IUC feature flag: %s", exc)
+        return False
+
+
+def dynamic_iuc_allowed_for(role) -> bool:
+    """Admins always; the user role only when an admin has opened the feature up."""
+    if role == "admin":
+        return True
+    return role == "user" and is_dynamic_iuc_users_enabled()
 
 
 def is_topology_scopes_enabled() -> bool:
