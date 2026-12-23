@@ -437,6 +437,20 @@ createApp({
             const cmts = String(this.selectedModem.cmts || this.selectedModem.cmts_name || '').trim();
             return /(^|-)CCAP(V\d*|1\d*)$/i.test(cmts);
         },
+        // DS OFDM subcarrier modulation (DOCS-IF31 table, any CMTS vendor): same admin gate as Dynamic IUC.
+        subcarrierViewVisible() {
+            return window.DYNAMIC_IUC_ALLOWED === true && !!this.selectedModem && !!this.selectedModem.ip_address;
+        },
+        // {OFDM channel id: profile the modem is on}, from the modem's own channel stats; marked with a star in the view.
+        subcarrierCurrentProfiles() {
+            const out = {};
+            const channels = this.channelStats?.downstream?.ofdm?.channels || [];
+            for (const ch of channels) {
+                const id = Number(ch.channel_id), profile = Number(ch.current_profile);
+                if (Number.isInteger(id) && Number.isInteger(profile) && ch.current_profile !== null && ch.current_profile !== undefined) out[id] = profile;
+            }
+            return JSON.stringify(out);
+        },
         // Unique fiber nodes present in loaded modems (for filter dropdown)
         uniqueModemFiberNodes() {
             const vals = this.modems

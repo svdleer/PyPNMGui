@@ -1574,6 +1574,30 @@ def dynamic_iuc_modem():
     return _proxy("POST", "/dynamic-iuc/modem", payload=payload, timeout=150)
 
 
+@api_bp.route('/admin/ofdm-subcarrier/modem', methods=['POST'])
+def ofdm_subcarrier_modem():
+    """DS OFDM subcarrier modulation per profile; same role gate as Dynamic IUC, any CMTS vendor."""
+    gate = _require_dynamic_iuc()
+    if gate:
+        return gate
+    body = request.get_json(silent=True) or {}
+    mac = str(body.get("mac_address") or "").strip()
+    if not re.fullmatch(r"[0-9A-Fa-f]{2}([:.-]?[0-9A-Fa-f]{2}){5}|[0-9A-Fa-f]{12}", mac):
+        return jsonify({"status": "error", "message": "A valid mac_address is required"}), 400
+    current = {}
+    raw_current = body.get("current_profiles")
+    if isinstance(raw_current, dict):
+        for key, value in list(raw_current.items())[:64]:
+            try:
+                channel_id, profile_id = int(key), int(value)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= channel_id <= 255 and 0 <= profile_id <= 255:
+                current[channel_id] = profile_id
+    payload = {"mac_address": mac, "render": bool(body.get("render")), "current_profiles": current}
+    return _proxy("POST", "/ofdm-subcarrier/modem", payload=payload, timeout=150)
+
+
 def _require_signal_quality():
     if session.get("role") not in {"admin", "user"}:
         return jsonify({"status": "error", "message": "Admin or user role required"}), 403

@@ -1812,6 +1812,19 @@
                                 </div>
 
                             </template>
+                            <!-- DS OFDM subcarrier modulation per profile (CMTS, any vendor; admin unless opened to users) -->
+                            <div class="col-12" id="ofdm-sc-host" v-if="subcarrierViewVisible"
+                                 :data-mac="selectedModem ? selectedModem.mac_address : ''"
+                                 :data-current="subcarrierCurrentProfiles">
+                                <div class="card shadow-sm ofdmstats-section">
+                                    <div class="card-header pnm-card-header pnm-card-header--downstream d-flex align-items-center gap-2">
+                                        <i class="bi bi-bar-chart-steps text-primary"></i>
+                                        <strong class="text-primary">DS OFDM Subcarrier Modulation per Profile</strong>
+                                        <span class="badge bg-primary ms-auto">CMTS</span>
+                                    </div>
+                                    <div class="card-body"><div id="ofdm-sc-root"></div></div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -4180,6 +4193,7 @@
     <script src="[[ asset_url('js/chart-theme.js') ]]"></script>
     <script>window.DYNAMIC_IUC_ALLOWED = [[ 'true' if dynamic_iuc_allowed else 'false' ]];</script>
     <script src="[[ asset_url('js/dynamic-iuc.js') ]]"></script>
+    <script src="[[ asset_url('js/ofdm-subcarrier.js') ]]"></script>
     <!-- Application JS with content-based cache versioning -->
     <script>
         const appScript = document.createElement('script');
